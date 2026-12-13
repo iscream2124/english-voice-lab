@@ -1,3 +1,4 @@
+import {compare} from './pron.js'
 import {check} from './rules.js'
 const $=id=>document.getElementById(id)
 const ctx=$('wave').getContext('2d')
@@ -11,7 +12,7 @@ function draw(x=[]){
  }}
 draw()
 let engine,rec,timer,verb,url
-function lock(state){for(const k of ['file','sample','mic','more'])$(k).disabled=state}
+function lock(state){if(state&&qworker)$('more').click();for(const k of ['file','sample','mic','more'])$(k).disabled=state}
 function fail(message){$('status').textContent=message;lock(false)}
 async function analyze(blob,title){
  lock(true);$('out').hidden=true;$('source').textContent=title;$('status').textContent='음성을 읽고 있습니다.'
@@ -76,11 +77,12 @@ function result({letters,ph}){
  verb=null
  const evidence=new Set(),unclear=[],matches=[],traces=[]
  for(let i=0;i<words.length;i++){
- const v=words[i],f=forms.find(row=>row[5].split('|').includes(v.word))
- if(!f)continue
- const [base,wrong,right,bad,good]=f
+ const v=words[i]
  const seq=ph.filter(p=>p.t>=v.start-.11&&p.t<=Math.min(v.end+.22,(words[i+1]?.start??100)-.04)).map(p=>p.s).join(' ')
  const has=s=>(' '+seq+' ').includes(' '+s+' ')
+ const f=forms.find(row=>row[5].split('|').includes(v.word))||forms.find(row=>has(row[3])&&['i','you','he','she','we','they','it'].includes(words[i-1]?.word))
+ if(!f)continue
+ const [base,wrong,right,bad,good]=f
  if(has(bad)&&!has(good)&&!['a','an','the','to','my','your'].includes(words[i-1]?.word)&&(!['seed','bide','god','gold','goat','heated','combed'].includes(v.word)||v.word===wrong)){
  sentence[i]=wrong;evidence.add(i)
  }else if(has(good)&&v.word===right)matches.push(right)
@@ -88,6 +90,8 @@ function result({letters,ph}){
  traces.push(v.start.toFixed(2)+'초 '+v.word+' ['+seq+']')
  }
  $('phones').textContent+=' '+traces.join(' / ')
+ last={sentence,ph}
+ refresh()
  const issues=check(sentence)
  verb=issues.find(x=>x.verb)?.verb||matches[0]
  const fixed=[...sentence]
@@ -103,4 +107,25 @@ function result({letters,ph}){
  $('more').hidden=!verb;$('heard').textContent=sentence.join(' ')||'—'
  $('status').textContent='분석 완료 · 오류 후보 '+issues.length+'개'+(unclear.length?' · 발음 판정 보류 '+unclear.length+'개':'')
 }
-$('more').onclick=()=>{lock(true);$('extra').textContent='Qwen을 준비하고 있습니다.';engine.postMessage({verb})}
+let last,revision=0,qworker
+async function refresh(){
+ if(!last)return
+ const id=++revision,box=$('review'),panel=document.createElement('div')
+ const ref=$('target').value.toLowerCase().replaceAll('’',"'").match(/[a-z]+(?:'[a-z]+)*/g)
+ box.textContent='단어별 소리를 비교하고 있습니다.'
+ try{await compare(ref||last.sentence,last.ph,panel,$('player'),!!ref)
+ if(revision===id)box.replaceChildren(panel)
+ }catch{if(id===revision)box.textContent='발음 사전을 불러오지 못했습니다. 연결을 확인하세요.'}
+}
+$('target').oninput=refresh
+$('more').onclick=()=>{
+ if(qworker){qworker.terminate();qworker=null;$('more').textContent='Qwen으로 영어 예문 만들기';$('extra').textContent='';return}
+ qworker=new Worker('./engine.js',{type:'module'})
+ $('more').textContent='예문 생성 취소';$('extra').textContent='Qwen을 준비하고 있습니다.'
+ qworker.onmessage=({data})=>{
+ if(data.qprogress){$('extra').textContent=data.qprogress;return}
+ $('more').click();$('extra').textContent=data.example||'예문을 생성하지 못했습니다.'
+ }
+ qworker.onerror=()=>{$('more').click();$('extra').textContent='Qwen을 시작할 수 없습니다.'}
+ qworker.postMessage({verb})
+}
