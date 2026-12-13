@@ -1,3 +1,4 @@
+import {check} from './rules.js'
 const $=id=>document.getElementById(id)
 const ctx=$('wave').getContext('2d')
 function draw(x=[]){
@@ -73,21 +74,33 @@ function result({letters,ph}){
  $('phones').textContent=ph.map(p=>p.s).join(' ')||'음소 없음'
  $('out').hidden=false;$('extra').textContent=''
  verb=null
- let note='판정 보류 · 지원하는 동사로 짧게 한 문장을 말해 보세요.'
+ const evidence=new Set(),unclear=[],matches=[],traces=[]
  for(let i=0;i<words.length;i++){
  const v=words[i],f=forms.find(row=>row[5].split('|').includes(v.word))
  if(!f)continue
  const [base,wrong,right,bad,good]=f
  const seq=ph.filter(p=>p.t>=v.start-.11&&p.t<=Math.min(v.end+.22,(words[i+1]?.start??100)-.04)).map(p=>p.s).join(' ')
  const has=s=>(' '+seq+' ').includes(' '+s+' ')
- verb=right
- if(has(bad)&&!has(good)&&!['a','the','to','will','can','did'].includes(words[i-1]?.word)){
- sentence[i]=wrong
- note='오류 후보 · '+base+'의 과거형은 '+right+'입니다. 과거를 말하려 했다면 “'+sentence.map((s,k)=>k===i?right:s).join(' ')+'.”처럼 말해 보세요. 같은 소리의 다른 단어일 수도 있습니다.'
- }else if(has(good)&&v.word===right)note=right+'는 '+base+'의 과거형입니다. 발음과 전사가 일치합니다.'
- else note='판정 보류 · '+base+' / '+wrong+' / '+right+' 중 어느 형태인지 분명하지 않습니다. 끝소리를 다시 들어 보세요.'
- $('phones').textContent+=' · 비교 구간 '+v.start.toFixed(2)+'초 부근 ['+seq+']'
- break}
- $('more').hidden=!verb;$('note').textContent=note;$('heard').textContent=sentence.join(' ')||'—'
- $('status').textContent=note.startsWith('판정 보류')?'분석 완료 · 판정 보류':'분석 완료 · 아래에서 결과를 확인하세요.'}
+ if(has(bad)&&!has(good)&&!['a','an','the','to','my','your'].includes(words[i-1]?.word)&&(!['seed','bide','god','gold','goat','heated','combed'].includes(v.word)||v.word===wrong)){
+ sentence[i]=wrong;evidence.add(i)
+ }else if(has(good)&&v.word===right)matches.push(right)
+ else unclear.push(v.word)
+ traces.push(v.start.toFixed(2)+'초 '+v.word+' ['+seq+']')
+ }
+ $('phones').textContent+=' '+traces.join(' / ')
+ const issues=check(sentence)
+ verb=issues.find(x=>x.verb)?.verb||matches[0]
+ const fixed=[...sentence]
+ for(const issue of issues.slice().reverse())fixed.splice(issue.from,issue.to-issue.from+1,issue.target)
+ const note=$('note')
+ note.replaceChildren()
+ function line(t){const p=document.createElement('p');p.textContent=t;note.append(p)}
+ for(const issue of issues)line((evidence.has(issue.to)?'발음 기반 추정':'전사문 기준')+' · '+issue.original+' → '+issue.target+'  '+issue.reason)
+ if(issues.length)line('수정 예시  '+fixed.join(' ')+'.')
+ else if(matches.length)line('과거형 발음과 전사가 일치합니다. '+matches.join(', '))
+ else line('현재 규칙으로 확인된 오류가 없습니다. 다른 오류가 남아 있을 수 있습니다.')
+ if(unclear.length)line('발음 판정 보류 · '+unclear.join(', ')+'의 원래 형태는 녹음을 다시 들어 확인하세요.')
+ $('more').hidden=!verb;$('heard').textContent=sentence.join(' ')||'—'
+ $('status').textContent='분석 완료 · 오류 후보 '+issues.length+'개'+(unclear.length?' · 발음 판정 보류 '+unclear.length+'개':'')
+}
 $('more').onclick=()=>{lock(true);$('extra').textContent='Qwen을 준비하고 있습니다.';engine.postMessage({verb})}
