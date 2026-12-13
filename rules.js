@@ -115,3 +115,5 @@ export function check(words){
  }
  return issues
 }
+
+export const extraForms=Object.fromEntries([...irregular].filter(([x])=>!['seed','payed','flied','putted'].includes(x)).map(([x,row])=>[x,row[0]]))

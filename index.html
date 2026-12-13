@@ -5,8 +5,8 @@ nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav{justify-con
 input[type=text]{font:inherit;width:100%;padding:12px;background:#f8f9fa;border:1px solid #1a1a1a66;border-radius:8px;margin:6px 0 16px}.soundrow{display:flex;align-items:center;justify-content:space-between;gap:12px;white-space:pre-line;padding:12px 0;border-bottom:1px solid #1a1a1a22}.soundrow button{flex-shrink:0}</style>
 <nav><span><b>▥</b>　영어 발화 연구실</span><small>기기 내 분석 · 베타</small></nav>
 <h1>내가 말한 그대로</h1>
-영어로 한 문장을 말해 보세요.<br>동사의 끝소리와 문장 속 문법을 함께 확인합니다.
-<section><label>연습할 영어 문장 (선택)<input type=text id=target lang=en maxlength=250 placeholder="I went to school." autocomplete=off></label><small>말하려던 문장을 적으면 녹음에서 다르게 들린 소리를 비교합니다.</small><article>
+녹음을 누르고 영어로 자유롭게 말해 보세요.<br>들린 소리를 기록하고 발음과 문법을 따로 살펴봅니다.
+<section><article>
 <div class=row><span id=source>녹음 준비</span><span id=clock>0:00 / 0:12</span></div>
 <canvas width=1200 height=160 id=wave aria-hidden=true></canvas>
 <div class=row><button id=mic>녹음 시작</button><button id=file>파일 열기</button><button id=sample>예시 듣기</button></div>
@@ -14,10 +14,12 @@ input[type=text]{font:inherit;width:100%;padding:12px;background:#f8f9fa;border:
 <p role=status id=status>마이크로 녹음하거나 음성 파일을 선택하세요.</p></article>
 <small>최대 12초 · 첫 분석 시 음성 모델 약 220 MB를 내려받습니다.</small></section>
 <section id=out hidden aria-live=polite>
-<h2>음성 인식 원문</h2><p id=raw></p>
-<h2>발음과 문맥으로 추정한 문장</h2><p id=heard></p>
-<h2>단어별 발음 비교</h2><div id=review></div><h2>문법 점검</h2><div id=note></div>
-<details><summary>발음 근거 보기</summary><p id=phones></p><small>독립 음소 모델이 들은 소리입니다. 같은 발음의 철자와 불분명한 끝소리는 녹음을 다시 들어 확인하세요.</small></details>
+<h2>말한 문장 추정</h2><p id=heard></p>
+<h2>녹음에서 감지한 발음</h2><p id=ipa></p>
+<small>소리를 음성기호로 옮긴 결과입니다. 단어의 철자나 말하려던 뜻은 다를 수 있습니다.</small>
+<h2>문법 점검</h2><div id=note></div>
+<h2>단어별 발음 차이</h2><div id=review></div>
+<details><summary>인식 원문과 발음 근거 보기</summary><p id=raw></p><p id=phones></p><small>독립 음소 모델이 들은 소리입니다. 같은 발음의 철자와 불분명한 끝소리는 녹음을 다시 들어 확인하세요.</small></details>
 <button id=more>Qwen으로 영어 예문 만들기</button><p id=extra role=status></p><small>선택 기능 · 최초 수백 MB 추가 다운로드 · AI 예문은 틀릴 수 있습니다.</small></section>
-<footer>전사문 검사 · 불규칙 과거형, 주어와 동사 일치, 조동사, 완료형, 복수형, 비교급·최상급<br>음소 대조　 go · eat · buy · come · run · see · take<br>녹음은 서버로 전송하지 않습니다. 예시는 ‘I goed to school’의 발음을 재현한 합성 음성입니다. 분석 결과는 연습용으로, 판정 보류는 정답을 뜻하지 않습니다. · <a href="./CMU-LICENSE.txt">CMU 발음 사전</a></footer>
-<script type=module src="./app.js?v=3"></script></html>
+<footer>전사문 검사 · 불규칙 과거형, 주어와 동사 일치, 조동사, 완료형, 복수형, 비교급·최상급<br>불규칙 과거형 발음 복원 예시　 go · eat · buy · come · run · see · take<br>녹음은 서버로 전송하지 않습니다. 예시는 ‘I goed to school’의 발음을 재현한 합성 음성입니다. 분석 결과는 연습용으로, 판정 보류는 정답을 뜻하지 않습니다. · <a href="./CMU-LICENSE.txt">CMU 발음 사전</a></footer>
+<script type=module src="./app.js?v=4"></script></html>

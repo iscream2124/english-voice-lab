@@ -1,5 +1,5 @@
-import {compare} from './pron.js'
-import {check} from './rules.js'
+import {compare,show,formsBySound} from './pron.js?v=4'
+import {check} from './rules.js?v=4'
 const $=id=>document.getElementById(id)
 const ctx=$('wave').getContext('2d')
 function draw(x=[]){
@@ -63,7 +63,8 @@ const forms=[
  ['run','runned','ran','R AH N D','R AE N','run|runned|ran'],
  ['see','seed','saw','S IY D','S AO','see|seed|saw'],
  ['take','taked','took','T EY K T','T UH K','take|taked|took']]
-function result({letters,ph}){
+async function result({letters,ph}){
+ $('ipa').textContent=show(ph.map(p=>p.s))||'소리를 구분하지 못했습니다.'
  const words=[]
  let w
  for(const {s,t} of letters){
@@ -75,18 +76,26 @@ function result({letters,ph}){
  $('phones').textContent=ph.map(p=>p.s).join(' ')||'음소 없음'
  $('out').hidden=false;$('extra').textContent=''
  verb=null
+ lock(true)
+ $('status').textContent='발화와 단어별 소리를 대조하고 있습니다.'
+ const variants=await formsBySound().catch(()=>[])
+ lock(false)
  const evidence=new Set(),unclear=[],matches=[],traces=[]
  for(let i=0;i<words.length;i++){
  const v=words[i]
  const seq=ph.filter(p=>p.t>=v.start-.11&&p.t<=Math.min(v.end+.22,(words[i+1]?.start??100)-.04)).map(p=>p.s).join(' ')
  const has=s=>(' '+seq+' ').includes(' '+s+' ')
  const f=forms.find(row=>row[5].split('|').includes(v.word))||forms.find(row=>has(row[3])&&['i','you','he','she','we','they','it'].includes(words[i-1]?.word))
- if(!f)continue
+ if(!f){
+ const variant=variants.find(([wrong,base,sound])=>seq===sound&&(v.word===base||v.word===wrong||(['i','he','she','we','you','they','it'].includes(words[i-1]?.word)&&v.word.slice(0,2)===base.slice(0,2))))
+ if(variant){sentence[i]=variant[0];evidence.add(i)}
+ continue
+ }
  const [base,wrong,right,bad,good]=f
  if(has(bad)&&!has(good)&&!['a','an','the','to','my','your'].includes(words[i-1]?.word)&&(!['seed','bide','god','gold','goat','heated','combed'].includes(v.word)||v.word===wrong)){
  sentence[i]=wrong;evidence.add(i)
  }else if(has(good)&&v.word===right)matches.push(right)
- else unclear.push(v.word)
+ else if(!has(bad.split(' ').slice(0,-1).join(' '))||v.word==='go'&&words[i+1]?.word==='to')unclear.push(v.word)
  traces.push(v.start.toFixed(2)+'초 '+v.word+' ['+seq+']')
  }
  $('phones').textContent+=' '+traces.join(' / ')
@@ -105,19 +114,21 @@ function result({letters,ph}){
  else line('현재 규칙으로 확인된 오류가 없습니다. 다른 오류가 남아 있을 수 있습니다.')
  if(unclear.length)line('발음 판정 보류 · '+unclear.join(', ')+'의 원래 형태는 녹음을 다시 들어 확인하세요.')
  $('more').hidden=!verb;$('heard').textContent=sentence.join(' ')||'—'
- $('status').textContent='분석 완료 · 오류 후보 '+issues.length+'개'+(unclear.length?' · 발음 판정 보류 '+unclear.length+'개':'')
+ $('status').textContent='분석 완료 · 문법 후보 '+issues.length+'개'+(unclear.length?' · 발음 판정 보류 '+unclear.length+'개':'')
 }
 let last,revision=0,qworker
 async function refresh(){
  if(!last)return
  const id=++revision,box=$('review'),panel=document.createElement('div')
- const ref=$('target').value.toLowerCase().replaceAll('’',"'").match(/[a-z]+(?:'[a-z]+)*/g)
  box.textContent='단어별 소리를 비교하고 있습니다.'
- try{await compare(ref||last.sentence,last.ph,panel,$('player'),!!ref)
- if(revision===id)box.replaceChildren(panel)
+ try{
+ const count=await compare(last.sentence,last.ph,panel,$('player'))
+ if(revision===id){
+ box.replaceChildren(panel)
+ if(count!==undefined)$('status').textContent+=' · 발음 차이 후보 '+count+'개'
+ }
  }catch{if(id===revision)box.textContent='발음 사전을 불러오지 못했습니다. 연결을 확인하세요.'}
 }
-$('target').oninput=refresh
 $('more').onclick=()=>{
  if(qworker){qworker.terminate();qworker=null;$('more').textContent='Qwen으로 영어 예문 만들기';$('extra').textContent='';return}
  qworker=new Worker('./engine.js',{type:'module'})
